@@ -4,28 +4,160 @@
     vertical-align: -0.125em;
 }
 
-.vc-lockchats-screen {
-    flex: 1;
+/* Takes the place of the chat in the layout, while the chat itself lays out as if it had no extra parent */
+.vc-lockchats-guard {
+    position: relative;
     display: flex;
+    flex: 1 1 auto;
     flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+.vc-lockchats-chat {
+    display: contents;
+}
+
+.vc-lockchats-dots {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    width: 100%;
+    height: 100%;
+    color: var(--text-default);
+    pointer-events: none;
+}
+
+.vc-lockchats-spoiler {
+    display: none;
+    color: transparent;
+}
+
+.vc-lockchats-chat .vc-lockchats-spoiler {
+    display: inline;
+}
+
+.vc-lockchats-chat .vc-lockchats-message {
+    display: none;
+}
+
+.vc-lockchats-chat .vc-lockchats-media {
+    max-width: 100%;
+    margin: 4px 0;
+}
+
+/* The text box may contain a draft */
+.vc-lockchats-guard-locked .vc-lockchats-chat form,
+
+/* Replies to polls show the question outside of the message content */
+.vc-lockchats-guard-locked [class*="repliedTextContent_"]:not([id^="message-content-"]) {
+    visibility: hidden;
+}
+
+/* Other plugins may add to messages, like the edit history of MessageLogger */
+[id^="message-content-"]:has(> .vc-lockchats-spoiler)
+    > :not(.vc-lockchats-spoiler, .vc-lockchats-message) {
+    display: none;
+}
+
+/* System messages have no hidden content to show instead */
+.vc-lockchats-guard-locked [class*="systemMessage_"] {
+    filter: blur(8px);
+}
+
+.vc-lockchats-posts {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 12px;
+    padding: 24px;
+    overflow: hidden;
+}
+
+.vc-lockchats-post {
+    padding: 16px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+}
+
+.vc-lockchats-popup {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: 3;
+    box-sizing: border-box;
+    width: 260px;
+    max-width: calc(100% - 32px);
+    padding: 16px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    background: var(--background-surface-high);
+    box-shadow: var(--shadow-high);
+    translate: -50% -50%;
+    animation: vc-lockchats-popup-enter 0.25s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+
+.vc-lockchats-popup-leaving {
+    pointer-events: none;
+    animation: vc-lockchats-popup-leave 0.35s ease-in forwards;
+}
+
+.vc-lockchats-popup-title {
+    display: flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
-    min-width: 0;
-    padding: 24px;
-    text-align: center;
+    margin-bottom: 12px;
 }
 
-.vc-lockchats-screen-icon {
-    width: 56px;
-    height: 56px;
-    margin-bottom: 8px;
-    color: var(--text-muted);
+.vc-lockchats-popup-icon path {
+    transform-origin: 16.5px 10px;
+    transition: transform 0.2s ease-out;
 }
 
-.vc-lockchats-screen-hint {
-    margin-bottom: 8px;
-    color: var(--text-muted);
+.vc-lockchats-popup-leaving .vc-lockchats-popup-icon path {
+    transform: translateY(-2px) rotate(25deg);
+}
+
+@keyframes vc-lockchats-popup-enter {
+    from {
+        opacity: 0;
+        scale: 0.9;
+    }
+}
+
+@keyframes vc-lockchats-popup-leave {
+    40% {
+        opacity: 1;
+        scale: 1.06;
+    }
+
+    to {
+        opacity: 0;
+        scale: 0.7;
+    }
+}
+
+@keyframes vc-lockchats-shake {
+    25% {
+        translate: -5px;
+    }
+
+    50% {
+        translate: 5px;
+    }
+
+    75% {
+        translate: -3px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .vc-lockchats-popup,
+    .vc-lockchats-popup-leaving,
+    .vc-lockchats-error {
+        animation-duration: 1ms;
+    }
 }
 
 .vc-lockchats-form {
@@ -33,10 +165,6 @@
     flex-direction: column;
     gap: 12px;
     width: 100%;
-}
-
-.vc-lockchats-screen .vc-lockchats-form {
-    max-width: 280px;
 }
 
 .vc-lockchats-methods,
@@ -54,6 +182,8 @@
 
 .vc-lockchats-error {
     color: var(--text-feedback-critical);
+    text-align: center;
+    animation: vc-lockchats-shake 0.25s;
 }
 
 .vc-lockchats-message {

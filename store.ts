@@ -62,7 +62,7 @@ export async function loadData() {
     emitChange();
 }
 
-function subscribe(listener: () => void) {
+export function subscribe(listener: () => void) {
     listeners.add(listener);
     return () => void listeners.delete(listener);
 }
@@ -87,6 +87,11 @@ export function getLockState(channelId: string | null | undefined): LockState {
 
 export function useLockState(channelId: string | null | undefined) {
     return React.useSyncExternalStore(subscribe, () => getLockState(channelId));
+}
+
+/** Whether the channel has a lock, no matter if it is currently unlocked */
+export function useHasLock(channelId: string | null | undefined) {
+    return React.useSyncExternalStore(subscribe, () => channelId != null && getLockId(channelId) != null);
 }
 
 export function useLockData() {

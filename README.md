@@ -6,7 +6,9 @@ A [Vencord](https://vencord.dev) userplugin that locks individual Discord chats 
 
 - Lock any DM, group DM, channel, forum or thread from its right click menu. Threads and forum posts share the lock of their parent channel.
 - Unlock with a PIN, a password or Windows Hello. Windows Hello can also be enabled alongside a PIN or password.
-- Messages of a locked chat are not rendered at all, rather than just blurred.
+- Messages of a locked chat turn into drifting dots, like spoilers on Telegram. Once you unlock the chat, the dots fly together to form the actual messages.
+- The dots are not just an overlay: until you unlock the chat, only random letters of a similar length are rendered underneath.
+- Locked chats are not marked as read while they are open.
 - Text and attachments from locked chats are also hidden in search results, pinned messages and the inbox.
 - Desktop notifications from locked chats don't reveal the sender or the message.
 - Chats lock again when you switch to another chat, after some time without input and, optionally, when Discord loses focus.
@@ -18,7 +20,7 @@ LockChats keeps people who use or look at your unlocked PC out of your chats. **
 
 - Disabling the plugin or starting Discord without Vencord gives access to all chats. So does opening Discord on another device.
 - Anyone who can open the developer tools can bypass the lock.
-- The names of locked chats stay visible in the chat list.
+- The names of locked chats, who wrote when and roughly how long each message is stay visible.
 
 Your PIN or password is never stored, only a salted PBKDF2-SHA256 hash of it. The hash stays on your device and is not included in Vencord's settings export or cloud sync.
 

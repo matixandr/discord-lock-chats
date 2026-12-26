@@ -14,11 +14,13 @@ import { ChannelType } from "@vencord/discord-types/enums";
 import { Menu, showToast } from "@webpack/common";
 import type { ReactNode } from "react";
 
+import { onAckDisabled, shouldHoldAck, updateHeldAcks } from "./acks";
 import { requireAuth } from "./components/AuthModal";
-import { ChatGuard, LockedMessage, MessageGuard } from "./components/LockScreen";
+import { ChatGuard, ForumGuard } from "./components/ChatGuard";
+import { MessageAccessories, MessageContent } from "./components/HiddenMessage";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { changeUnlockMethod, openSetupModal } from "./components/SetupModal";
-import { addLock, getLockState, getUnlockMethod, hasOwnLock, hasUnlockedChats, isDataReady, loadData, relock, relockChat, removeLock } from "./store";
+import { addLock, getLockState, getUnlockMethod, hasOwnLock, hasUnlockedChats, isDataReady, loadData, relock, relockChat, removeLock, subscribe } from "./store";
 
 const settings = definePluginSettings({
     panel: {
@@ -54,6 +56,7 @@ const IDLE_CHECK_INTERVAL = 5_000;
 
 let lastActivity = 0;
 let idleTimer: ReturnType<typeof setInterval> | undefined;
+let unsubscribe: (() => void) | undefined;
 
 function onActivity() {
     // Input only counts if it arrives in time. Otherwise, waking the PC up from sleep with
@@ -149,7 +152,7 @@ export default definePlugin({
             find: "Missing channel in Channel.renderChat",
             replacement: {
                 match: /\(0,(\i)\.jsx\)\((\i),\{(?=channel:\i,guild:\i,sidebarState:)/,
-                replace: "(0,$1.jsx)($self.ChatGuard,{lockChatsComponent:$2,"
+                replace: "(0,$1.jsx)($self.ForumGuard,{lockChatsComponent:$2,"
             }
         },
         {
@@ -169,6 +172,14 @@ export default definePlugin({
             }
         },
         {
+            // Don't mark locked chats as read
+            find: 'type:"ENABLE_AUTOMATIC_ACK"',
+            replacement: {
+                match: /function\((\i),(\i)\)\{(?=\i\.\i\.dispatch\(\{type:"ENABLE_AUTOMATIC_ACK")/,
+                replace: "$&if($self.shouldHoldAck($1,$2))return;"
+            }
+        },
+        {
             find: '="NotificationStore"',
             replacement: [
                 {
@@ -185,14 +196,16 @@ export default definePlugin({
     ],
 
     ChatGuard,
+    ForumGuard,
+    shouldHoldAck,
     shouldHideNotification,
 
     renderContent(message: Message, render: () => ReactNode) {
-        return <MessageGuard channelId={message.channel_id} placeholder={<LockedMessage />} render={render} />;
+        return <MessageContent message={message} render={render} />;
     },
 
     renderAccessories(message: Message, render: () => ReactNode) {
-        return <MessageGuard channelId={message.channel_id} render={render} />;
+        return <MessageAccessories message={message} render={render} />;
     },
 
     filterNotification(channelId: string, content: NotificationContent): NotificationContent {
@@ -215,10 +228,12 @@ export default definePlugin({
     flux: {
         CHANNEL_SELECT({ channelId }: { channelId: string | null; }) {
             if (settings.store.relockOnLeave) relock(channelId);
-        }
+        },
+        DISABLE_AUTOMATIC_ACK: onAckDisabled
     },
 
     start() {
+        unsubscribe = subscribe(updateHeldAcks);
         loadData();
 
         lastActivity = Date.now();
@@ -232,5 +247,6 @@ export default definePlugin({
         window.removeEventListener("blur", onBlur);
         clearInterval(idleTimer);
         relock();
+        unsubscribe?.();
     }
 });
