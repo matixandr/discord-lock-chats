@@ -4,13 +4,18 @@
  * SPDX-License-Identifier: MIT
  */
 
+import { managedStyleRootNode } from "@api/Styles";
 import ErrorBoundary from "@components/ErrorBoundary";
 import { Heading } from "@components/Heading";
+import { classNameToSelector, createAndAppendStyle } from "@utils/css";
+import { Logger } from "@utils/Logger";
 import type { Channel } from "@vencord/discord-types";
+import { findCssClassesLazy } from "@webpack";
 import { AccessibilityStore, useEffect, useLayoutEffect, useRef, useState } from "@webpack/common";
-import type { ComponentType, ReactNode } from "react";
+import type { ComponentType, FocusEvent, ReactNode } from "react";
 
 import { createParticles } from "../particles";
+import { renderWaiting } from "../revealQueue";
 import { unlock, useHasLock, useLockState } from "../store";
 import { cl } from "../utils";
 import { Spoiler } from "./HiddenMessage";
@@ -19,6 +24,36 @@ import { UnlockForm } from "./UnlockForm";
 
 /** Has to match the duration of the popup-leave animation */
 const POPUP_LEAVE_DURATION = 350;
+
+const logger = new Logger("LockChats");
+
+const MessageClasses = findCssClassesLazy("messageListItem", "systemMessage");
+const ReplyClasses = findCssClassesLazy("repliedTextPreview", "repliedTextContent");
+
+let hasStyle = false;
+
+/**
+ * Hides what isn't covered by the message patches.
+ * This can't be in the stylesheet, because it needs the exact class names: with selectors like [class*="systemMessage"],
+ * the browser would have to check every single element of the chat again whenever it gets unlocked.
+ */
+function addStyle() {
+    if (hasStyle) return;
+    hasStyle = true;
+
+    try {
+        const hiddenChat = `.${cl("chat")}[aria-hidden="true"]`;
+        const { systemMessage } = MessageClasses;
+        const { repliedTextContent } = ReplyClasses;
+        createAndAppendStyle("vc-lockchats-style", managedStyleRootNode).textContent = [
+            systemMessage && `${hiddenChat} ${classNameToSelector(systemMessage)} { filter: blur(8px); }`,
+            // Replies to polls show the question outside of the message content
+            repliedTextContent && `${hiddenChat} ${classNameToSelector(repliedTextContent)}:not([id^="message-content-"]) { visibility: hidden; }`
+        ].filter(Boolean).join("\n");
+    } catch (e) {
+        logger.error("Failed to find the classes of system messages and replies", e);
+    }
+}
 
 const UnlockPopup = ErrorBoundary.wrap(({ channelId }: { channelId: string; }) => (
     <>
@@ -32,57 +67,80 @@ const UnlockPopup = ErrorBoundary.wrap(({ channelId }: { channelId: string; }) =
 interface LockableChatProps {
     channelId: string;
     isLocked: boolean;
+    cover?: ReactNode;
     children: ReactNode;
 }
 
-function LockableChat({ channelId, isLocked, children }: LockableChatProps) {
+function LockableChat({ channelId, isLocked, cover, children }: LockableChatProps) {
     const rootRef = useRef<HTMLDivElement>(null);
     const chatRef = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const popupRef = useRef<HTMLDivElement>(null);
     const particles = useRef<ReturnType<typeof createParticles>>(null);
 
-    const wasLocked = useRef(false);
-    const [isPopupLeaving, setIsPopupLeaving] = useState(false);
+    // Stays true for a moment after unlocking, until the actual messages are rendered
+    const [isWaiting, setIsWaiting] = useState(isLocked);
+    if (isLocked && !isWaiting) setIsWaiting(true);
+    const isHidden = isLocked || isWaiting;
+
+    const wasHidden = useRef(false);
+    const popupPosition = useRef({ x: 0, y: 0 });
+    // The popup stays around for its leave animation
+    const [hasPopup, setHasPopup] = useState(isLocked);
+    if (isLocked && !hasPopup) setHasPopup(true);
 
     useLayoutEffect(() => {
+        addStyle();
         particles.current = createParticles(rootRef.current!, canvasRef.current!, AccessibilityStore.useReducedMotion);
-        return () => particles.current?.stop();
+        return () => particles.current?.destroy();
     }, []);
 
     useLayoutEffect(() => {
-        // Keeps the messages and the text box from being focused, clicked, selected or searched
-        chatRef.current!.inert = isLocked;
+        if (isHidden) particles.current!.hide();
+        else if (wasHidden.current) particles.current!.reveal(popupPosition.current, () => renderWaiting(chatRef.current!, { onlyVisible: false }));
+        wasHidden.current = isHidden;
+    }, [isHidden]);
 
-        if (isLocked) {
-            particles.current!.hide();
-        } else if (wasLocked.current) {
-            const root = rootRef.current!.getBoundingClientRect();
-            const popup = popupRef.current?.getBoundingClientRect() ?? root;
-            particles.current!.reveal({
-                x: popup.left + popup.width / 2 - root.left,
-                y: popup.top + popup.height / 2 - root.top
-            });
-        }
-        wasLocked.current = isLocked;
+    useLayoutEffect(() => {
+        if (isLocked || !popupRef.current) return;
+        // The popup may be gone by the time the messages are rendered
+        const { left, top, width, height } = popupRef.current.getBoundingClientRect();
+        popupPosition.current = { x: left + width / 2, y: top + height / 2 };
+
+        particles.current!.freeze();
+        return renderWaiting(chatRef.current!, {
+            onlyVisible: true,
+            onRender: messages => particles.current!.conceal(messages),
+            onDone: () => setIsWaiting(false)
+        });
     }, [isLocked]);
 
     useEffect(() => {
-        if (!isLocked) return;
-        return () => setIsPopupLeaving(true);
-    }, [isLocked]);
-
-    useEffect(() => {
-        if (!isPopupLeaving) return;
-        const timeout = setTimeout(() => setIsPopupLeaving(false), POPUP_LEAVE_DURATION);
+        if (isLocked) return;
+        const timeout = setTimeout(() => setHasPopup(false), POPUP_LEAVE_DURATION);
         return () => clearTimeout(timeout);
-    }, [isPopupLeaving]);
+    }, [isLocked]);
+
+    // Together with the canvas on top, this keeps the messages from being interacted with.
+    // The inert attribute would do the same, but makes the browser recalculate the styles of the whole chat
+    function onFocus(event: FocusEvent<HTMLElement>) {
+        if (!isHidden) return;
+        event.target.blur();
+        popupRef.current?.querySelector("input")?.focus();
+    }
 
     return (
-        <div ref={rootRef} className={cl("guard", { "guard-locked": isLocked })}>
-            <div ref={chatRef} className={cl("chat")}>{children}</div>
-            <canvas ref={canvasRef} className={cl("dots")} aria-hidden="true" />
-            {(isLocked || isPopupLeaving) && (
+        <div ref={rootRef} className={cl("guard")}>
+            <div ref={chatRef} className={cl("chat")} aria-hidden={isHidden} onFocusCapture={onFocus}>
+                {isHidden && cover ? cover : children}
+            </div>
+            <canvas
+                ref={canvasRef}
+                className={cl("dots")}
+                style={{ pointerEvents: isHidden ? "auto" : "none" }}
+                aria-hidden="true"
+            />
+            {hasPopup && (
                 <div
                     ref={popupRef}
                     className={cl("popup", { "popup-leaving": !isLocked })}
@@ -114,10 +172,9 @@ export function ChatGuard({ lockChatsComponent: Chat, lockChatsCover, ...props }
     const chat = <Chat {...props} />;
     if (!channelId || !hasLock) return chat;
 
-    const isLocked = state === "locked";
     return (
-        <LockableChat key={channelId} channelId={channelId} isLocked={isLocked}>
-            {isLocked && lockChatsCover ? lockChatsCover : chat}
+        <LockableChat key={channelId} channelId={channelId} isLocked={state === "locked"} cover={lockChatsCover}>
+            {chat}
         </LockableChat>
     );
 }

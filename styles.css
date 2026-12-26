@@ -25,7 +25,6 @@
     width: 100%;
     height: 100%;
     color: var(--text-default);
-    pointer-events: none;
 }
 
 .vc-lockchats-spoiler {
@@ -35,6 +34,13 @@
 
 .vc-lockchats-chat .vc-lockchats-spoiler {
     display: inline;
+}
+
+/* Without WebGL, there are no dots to take the place of the text */
+.vc-lockchats-no-dots .vc-lockchats-spoiler,
+.vc-lockchats-no-dots .vc-lockchats-media {
+    border-radius: 4px;
+    background: var(--background-surface-high);
 }
 
 .vc-lockchats-chat .vc-lockchats-message {
@@ -47,10 +53,7 @@
 }
 
 /* The text box may contain a draft */
-.vc-lockchats-guard-locked .vc-lockchats-chat form,
-
-/* Replies to polls show the question outside of the message content */
-.vc-lockchats-guard-locked [class*="repliedTextContent_"]:not([id^="message-content-"]) {
+.vc-lockchats-chat[aria-hidden="true"] form {
     visibility: hidden;
 }
 
@@ -58,11 +61,6 @@
 [id^="message-content-"]:has(> .vc-lockchats-spoiler)
     > :not(.vc-lockchats-spoiler, .vc-lockchats-message) {
     display: none;
-}
-
-/* System messages have no hidden content to show instead */
-.vc-lockchats-guard-locked [class*="systemMessage_"] {
-    filter: blur(8px);
 }
 
 .vc-lockchats-posts {
@@ -82,18 +80,18 @@
 
 .vc-lockchats-popup {
     position: absolute;
-    top: 50%;
-    left: 50%;
+    top: 16px;
+    right: 24px;
     z-index: 3;
     box-sizing: border-box;
-    width: 260px;
-    max-width: calc(100% - 32px);
-    padding: 16px;
+    width: 280px;
+    max-width: calc(100% - 48px);
+    padding: 14px;
     border: 1px solid var(--border-subtle);
     border-radius: 12px;
     background: var(--background-surface-high);
     box-shadow: var(--shadow-high);
-    translate: -50% -50%;
+    transform-origin: top right;
     animation: vc-lockchats-popup-enter 0.25s cubic-bezier(0.2, 1.3, 0.4, 1);
 }
 
@@ -105,7 +103,6 @@
 .vc-lockchats-popup-title {
     display: flex;
     align-items: center;
-    justify-content: center;
     gap: 8px;
     margin-bottom: 12px;
 }
@@ -123,6 +120,7 @@
     from {
         opacity: 0;
         scale: 0.9;
+        translate: 0 -8px;
     }
 }
 
@@ -134,7 +132,7 @@
 
     to {
         opacity: 0;
-        scale: 0.7;
+        scale: 0.8;
     }
 }
 
@@ -167,6 +165,17 @@
     width: 100%;
 }
 
+.vc-lockchats-form-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.vc-lockchats-form-row > :first-child {
+    flex: 1;
+    min-width: 0;
+}
+
 .vc-lockchats-methods,
 .vc-lockchats-panel-buttons {
     display: flex;
@@ -182,7 +191,6 @@
 
 .vc-lockchats-error {
     color: var(--text-feedback-critical);
-    text-align: center;
     animation: vc-lockchats-shake 0.25s;
 }
 

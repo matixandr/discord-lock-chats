@@ -5,9 +5,9 @@
  */
 
 import type { Message } from "@vencord/discord-types";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 
-import { useLockState } from "../store";
+import { useHiddenMessage } from "../revealQueue";
 import { cl } from "../utils";
 import { LockIcon } from "./LockIcon";
 
@@ -32,8 +32,8 @@ function scramble(text: string, seed: string) {
         });
 }
 
-export function Spoiler({ text, seed }: { text: string; seed: string; }) {
-    return <span className={cl("spoiler")}>{scramble(text, seed)}</span>;
+export function Spoiler({ text, seed, ref }: { text: string; seed: string; ref?: Ref<HTMLElement>; }) {
+    return <span ref={ref} className={cl("spoiler")}>{scramble(text, seed)}</span>;
 }
 
 interface HiddenMessageProps {
@@ -42,12 +42,13 @@ interface HiddenMessageProps {
 }
 
 export function MessageContent({ message, render }: HiddenMessageProps) {
-    if (useLockState(message.channel_id) === "open") return render();
+    const { isHidden, placeholderRef } = useHiddenMessage(message.channel_id);
+    if (!isHidden) return render();
 
     // The stylesheet picks one of them. Dots are only drawn inside of the chat itself
     return (
         <>
-            <Spoiler text={message.content} seed={message.id} />
+            <Spoiler ref={placeholderRef} text={message.content} seed={message.id} />
             <span className={cl("message")}>
                 <LockIcon /> Message from a locked chat
             </span>
@@ -56,16 +57,19 @@ export function MessageContent({ message, render }: HiddenMessageProps) {
 }
 
 export function MessageAccessories({ message, render }: HiddenMessageProps) {
-    if (useLockState(message.channel_id) === "open") return render();
+    const { isHidden, placeholderRef } = useHiddenMessage(message.channel_id);
+    if (!isHidden) return render();
 
     const { attachments, embeds, stickerItems } = message;
-    if (!attachments?.length && !embeds?.length && !stickerItems?.length) return null;
-
     const { width, height } = attachments?.[0] ?? {};
     const scale = width && height ? Math.min(1, MAX_MEDIA_WIDTH / width, MAX_MEDIA_HEIGHT / height) : 1;
     return (
         <div
+            ref={placeholderRef as Ref<HTMLDivElement>}
+            id={`message-accessories-${message.id}`}
             className={cl("media")}
+            // There may still be something small like reactions to show later on
+            hidden={!attachments?.length && !embeds?.length && !stickerItems?.length}
             style={width && height
                 ? { width: width * scale, height: height * scale }
                 : { width: 432, height: attachments?.length ? 74 : 120 }}

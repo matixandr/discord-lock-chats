@@ -61,7 +61,7 @@ export function UnlockForm({ submitText, onSuccess }: UnlockFormProps) {
     return (
         <form className={cl("form")} onSubmit={submit}>
             {secretKind && (
-                <>
+                <div className={cl("form-row")}>
                     <TextInput
                         type="password"
                         inputMode={secretKind === "pin" ? "numeric" : undefined}
@@ -74,7 +74,7 @@ export function UnlockForm({ submitText, onSuccess }: UnlockFormProps) {
                         onChange={setInput}
                     />
                     <Button type="submit" disabled={busy || !input}>{submitText}</Button>
-                </>
+                </div>
             )}
             {method?.hello && (
                 <Button
