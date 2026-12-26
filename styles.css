@@ -1,0 +1,62 @@
+.vc-lockchats-icon {
+    width: 1em;
+    height: 1em;
+    vertical-align: -0.125em;
+}
+
+.vc-lockchats-screen {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 24px;
+    text-align: center;
+}
+
+.vc-lockchats-screen-icon {
+    width: 56px;
+    height: 56px;
+    margin-bottom: 8px;
+    color: var(--text-muted);
+}
+
+.vc-lockchats-screen-hint {
+    margin-bottom: 8px;
+    color: var(--text-muted);
+}
+
+.vc-lockchats-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+}
+
+.vc-lockchats-screen .vc-lockchats-form {
+    max-width: 280px;
+}
+
+.vc-lockchats-methods,
+.vc-lockchats-panel-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.vc-lockchats-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.vc-lockchats-error {
+    color: var(--text-feedback-critical);
+}
+
+.vc-lockchats-message {
+    color: var(--text-muted);
+    font-style: italic;
+}
